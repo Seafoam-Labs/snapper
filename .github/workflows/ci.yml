@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  workflow_call:
+    inputs:
+      optimize:
+        description: Zig optimize mode
+        required: false
+        type: string
+        default: safe
+      version:
+        description: Version passed to -Dversion (empty for the default)
+        required: false
+        type: string
+        default: ''
+      aqueous_ref:
+        description: Aqueous git ref to build for headless tests
+        required: false
+        type: string
+        default: master
+      libpearl_ref:
+        description: libpearl git ref to build against
+        required: false
+        type: string
+        default: master
+  workflow_dispatch:
+    inputs:
+      optimize:
+        description: Zig optimize mode
+        required: false
+        type: string
+        default: safe
+      version:
+        description: Version passed to -Dversion (empty for the default)
+        required: false
+        type: string
+        default: ''
+      aqueous_ref:
+        description: Aqueous git ref to build for headless tests
+        required: false
+        type: string
+        default: master
+      libpearl_ref:
+        description: libpearl git ref to build against
+        required: false
+        type: string
+        default: master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build, unit and headless tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container:
+      image: archlinux:latest
+      options: --user root
+    env:
+      AQUEOUS_REF: ${{ inputs.aqueous_ref || 'master' }}
+      LIBPEARL_REF: ${{ inputs.libpearl_ref || 'master' }}
+      OPTIMIZE: ${{ inputs.optimize || 'safe' }}
+      VERSION: ${{ inputs.version || '' }}
+    steps:
+      - name: Install build and test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed \
+            base-devel git curl tar xz nodejs python python-gobject jq pkgconf \
+            gtk4 gtk4-layer-shell libpng glib2 pango cairo gdk-pixbuf2 \
+            wayland wayland-protocols wl-clipboard libnotify wtype wlrctl dbus at-spi2-core \
+            libarchive libglvnd \
+            meson ninja patch \
+            libxkbcommon libinput libevdev pixman libdrm libdisplay-info libliftoff lcms2 seatd systemd-libs \
+            mesa vulkan-headers vulkan-icd-loader vulkan-swrast \
+            libxcb xcb-util-errors xcb-util-wm xcb-util-renderutil xorg-xwayland
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Mark workspace safe for git
+        shell: bash
+        run: git config --global --add safe.directory '*'
+
+      - name: Set up Zig 0.17.1
+        uses: ./.github/actions/setup-zig
+
+      - name: Verify pinned Zig version
+        shell: bash
+        run: test "$(zig version)" = "$(cat .zigversion)"
+
+      - name: Check out sibling repositories
+        id: siblings
+        shell: bash
+        run: |
+          set -euo pipefail
+          fetch() {
+            local url=$1 ref=$2 target=$3
+            rm -rf "$target"
+            mkdir -p "$target"
+            git -C "$target" init -q
+            git -C "$target" remote add origin "$url"
+            git -C "$target" fetch --depth 1 origin "$ref"
+            git -C "$target" checkout -q --detach FETCH_HEAD
+          }
+          fetch https://github.com/Seafoam-Labs/libpearl.git "$LIBPEARL_REF" "$GITHUB_WORKSPACE/../libpearl"
+          fetch https://github.com/Seafoam-Labs/Aqueous.git "$AQUEOUS_REF" "$GITHUB_WORKSPACE/../Aqueous"
+          echo "libpearl_sha=$(git -C "$GITHUB_WORKSPACE/../libpearl" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "aqueous_sha=$(git -C "$GITHUB_WORKSPACE/../Aqueous" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build snapper and run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(-Doptimize="$OPTIMIZE")
+          if [ -n "$VERSION" ]; then args+=("-Dversion=$VERSION"); fi
+          zig build test "${args[@]}"
+          zig build "${args[@]}"
+          sh scripts/check-protocols.sh
+
+      - name: Cache patched wlroots
+        id: wlroots-cache
+        uses: actions/cache@v4
+        with:
+          path: .deps/wlroots-render-hook
+          key: wlroots-${{ runner.os }}-${{ steps.siblings.outputs.aqueous_sha }}
+
+      - name: Build patched wlroots for Aqueous
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$GITHUB_WORKSPACE/.deps/wlroots-render-hook"
+          if [ ! -f "$prefix/lib/libwlroots-0.20.so" ]; then
+            export AQUEOUS_WLROOTS_CACHE_DIR="$GITHUB_WORKSPACE/.deps/downloads"
+            "$GITHUB_WORKSPACE/../Aqueous/compositor/scripts/build-wlroots-render-hook.sh" "$prefix"
+          fi
+
+      - name: Build Aqueous test compositor
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/../Aqueous/compositor"
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/.deps/wlroots-render-hook/lib/pkgconfig"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/.deps/wlroots-render-hook/lib"
+          zig build -Doptimize=safe -Dvulkan-effects=false -Dxwayland=false -Dman-pages=false \
+            --prefix "$GITHUB_WORKSPACE/.deps/aqueous" install
+          test -x "$GITHUB_WORKSPACE/.deps/aqueous/bin/aqueous"
+          test -x "$GITHUB_WORKSPACE/.deps/aqueous/bin/aqueousctl"
+
+      - name: Run headless keyboard and accessibility tests
+        shell: bash
+        env:
+          SNAPPER_TEST_COMPOSITOR: ${{ github.workspace }}/.deps/aqueous/bin/aqueous
+          SNAPPER_TEST_CTL: ${{ github.workspace }}/.deps/aqueous/bin/aqueousctl
+        run: |
+          set -euo pipefail
+          python3 scripts/test-keyboard.py
+          python3 scripts/a11y-audit.py

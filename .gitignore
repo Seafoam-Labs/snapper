@@ -1,0 +1,7 @@
+.zig-cache/
+zig-out/
+zig-pkg/
+.cache/
+.deps/
+__pycache__/
+*.pyc

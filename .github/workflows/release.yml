@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish under (e.g. v0.1.0)
+        required: true
+        type: string
+      aqueous_ref:
+        description: Aqueous git ref to test against
+        required: false
+        type: string
+        default: master
+      libpearl_ref:
+        description: libpearl git ref to build against
+        required: false
+        type: string
+        default: master
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Resolve release version
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Resolve tag and version
+        id: resolve
+        shell: bash
+        env:
+          DISPATCH_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="$DISPATCH_TAG"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          case "$tag" in
+            v[0-9]*) ;;
+            *) echo "Release tag must begin with v followed by a version: $tag" >&2; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate release build, unit and headless tests
+    needs: meta
+    uses: ./.github/workflows/ci.yml
+    with:
+      optimize: ReleaseSafe
+      version: ${{ needs.meta.outputs.version }}
+      aqueous_ref: ${{ github.event.inputs.aqueous_ref || 'master' }}
+      libpearl_ref: ${{ github.event.inputs.libpearl_ref || 'master' }}
+
+  publish:
+    name: Build and publish release archive
+    needs: [meta, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: archlinux:latest
+      options: --user root
+    steps:
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed \
+            base-devel git curl tar xz nodejs pkgconf \
+            gtk4 gtk4-layer-shell libpng glib2 pango cairo gdk-pixbuf2 \
+            wayland wayland-protocols libarchive
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Mark workspace safe for git
+        shell: bash
+        run: git config --global --add safe.directory '*'
+
+      - name: Set up Zig 0.17.1
+        uses: ./.github/actions/setup-zig
+
+      - name: Check out libpearl sibling
+        shell: bash
+        env:
+          LIBPEARL_REF: ${{ github.event.inputs.libpearl_ref || 'master' }}
+        run: |
+          set -euo pipefail
+          target="$GITHUB_WORKSPACE/../libpearl"
+          rm -rf "$target"
+          mkdir -p "$target"
+          git -C "$target" init -q
+          git -C "$target" remote add origin https://github.com/Seafoam-Labs/libpearl.git
+          git -C "$target" fetch --depth 1 origin "$LIBPEARL_REF"
+          git -C "$target" checkout -q --detach FETCH_HEAD
+
+      - name: Build release binary
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          zig build -Doptimize=ReleaseSafe -Dcpu=x86_64_v3 -Dversion="$VERSION" \
+            --prefix "$GITHUB_WORKSPACE/publish/snapper" install
+          binary="$GITHUB_WORKSPACE/publish/snapper/bin/snapper"
+          test -x "$binary"
+          version_output=$("$binary" --version)
+          echo "$version_output"
+          case "$version_output" in
+            "snapper $VERSION "*) ;;
+            *) echo "unexpected version output: $version_output" >&2; exit 1 ;;
+          esac
+          "$binary" --help >/dev/null
+
+      - name: Package release archive
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          stage="$GITHUB_WORKSPACE/publish/stage/snapper-$VERSION"
+          mkdir -p "$stage/bin" "$stage/share/licenses/snapper" "$stage/share/doc/snapper"
+          install -Dm755 publish/snapper/bin/snapper "$stage/bin/snapper"
+          install -Dm644 LICENSE "$stage/share/licenses/snapper/LICENSE"
+          install -Dm644 README.md "$stage/share/doc/snapper/README.md"
+          tar -C "$stage" -czf "publish/snapper-$VERSION-linux-x86_64.tar.gz" .
+          verify="$GITHUB_WORKSPACE/publish/verify"
+          rm -rf "$verify"
+          mkdir -p "$verify"
+          tar -xzf "publish/snapper-$VERSION-linux-x86_64.tar.gz" -C "$verify"
+          "$verify/bin/snapper" --version
+          (cd publish && sha256sum "snapper-$VERSION-linux-x86_64.tar.gz" > SHA256SUMS.txt)
+          cat publish/SHA256SUMS.txt
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapper-release
+          path: |
+            publish/snapper-*-linux-x86_64.tar.gz
+            publish/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: ${{ needs.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            publish/snapper-*-linux-x86_64.tar.gz
+            publish/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

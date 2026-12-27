@@ -1,0 +1,80 @@
+[
+  {
+    "id": "test-snapper-unit",
+    "description": "CLI parsing, SDR color conversion, PNG encoding and capture format selection",
+    "groups": [
+      "fast"
+    ],
+    "cwd": ".",
+    "targets": [
+      "test"
+    ],
+    "capabilities": [
+      "zig"
+    ],
+    "fixture": "production",
+    "output": "directory",
+    "timeout": 120,
+    "sources": [
+      "src/tests.zig"
+    ],
+    "args": [],
+    "options": []
+  },
+  {
+    "id": "test-snapper-keyboard",
+    "description": "Keyboard-only end-to-end capture, region selection, preview, settings and annotation on a private headless Aqueous session",
+    "groups": [
+      "integration"
+    ],
+    "cwd": ".",
+    "targets": [],
+    "capabilities": [
+      "zig",
+      "native",
+      "session",
+      "aqueous"
+    ],
+    "fixture": "production",
+    "output": "directory",
+    "timeout": 300,
+    "command": [
+      "{python}",
+      "scripts/test-keyboard.py"
+    ],
+    "sources": [
+      "scripts/test-keyboard.py",
+      "scripts/headless_session.py"
+    ],
+    "args": [],
+    "options": []
+  },
+  {
+    "id": "test-snapper-a11y",
+    "description": "AT-SPI accessibility audit of preview, annotation, selector and settings on a private headless Aqueous session",
+    "groups": [
+      "integration"
+    ],
+    "cwd": ".",
+    "targets": [],
+    "capabilities": [
+      "zig",
+      "native",
+      "session",
+      "aqueous"
+    ],
+    "fixture": "production",
+    "output": "directory",
+    "timeout": 300,
+    "command": [
+      "{python}",
+      "scripts/a11y-audit.py"
+    ],
+    "sources": [
+      "scripts/a11y-audit.py",
+      "scripts/headless_session.py"
+    ],
+    "args": [],
+    "options": []
+  }
+]
