@@ -117,14 +117,25 @@ jobs:
           echo "libpearl_sha=$(git -C "$GITHUB_WORKSPACE/../libpearl" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "aqueous_sha=$(git -C "$GITHUB_WORKSPACE/../Aqueous" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: Build and install libpearl core
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$GITHUB_WORKSPACE/.deps/libpearl"
+          cd "$GITHUB_WORKSPACE/../libpearl"
+          zig build install --prefix "$prefix" -Dcpu=baseline -Doptimize=safe \
+            -Dcommunity-theme-repository=false
+          test -e "$prefix/lib/libpearl-1.so"
+
       - name: Build snapper and run unit tests
         shell: bash
         run: |
           set -euo pipefail
-          args=(-Doptimize="$OPTIMIZE")
+          prefix="$GITHUB_WORKSPACE/.deps/libpearl"
+          args=(-Doptimize="$OPTIMIZE" -Dsystem-core=true --search-prefix "$prefix")
           if [ -n "$VERSION" ]; then args+=("-Dversion=$VERSION"); fi
-          zig build test "${args[@]}"
-          zig build "${args[@]}"
+          LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" zig build test "${args[@]}"
+          LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" zig build "${args[@]}"
           sh scripts/check-protocols.sh
 
       - name: Cache patched wlroots
@@ -159,6 +170,7 @@ jobs:
       - name: Run headless keyboard and accessibility tests
         shell: bash
         env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/.deps/libpearl/lib
           SNAPPER_TEST_COMPOSITOR: ${{ github.workspace }}/.deps/aqueous/bin/aqueous
           SNAPPER_TEST_CTL: ${{ github.workspace }}/.deps/aqueous/bin/aqueousctl
         run: |

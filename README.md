@@ -42,7 +42,10 @@ convergence, nix/fedora packaging follow-through) are deferred; see
 
 Requires Zig 0.17.1, GTK 4 (≥ 4.22.5), gtk4-layer-shell (≥ 1.3.0), libpng
 (≥ 1.6.45), and a sibling `libpearl` checkout at `../libpearl`. The build checks
-the minimum layer-shell and libpng versions through `pkg-config`.
+the minimum layer-shell and libpng versions through `pkg-config`. Pass
+`-Dsystem-core=true` to link the installed `libpearl-1` core instead of
+building it in-tree (package recipes resolve `../libpearl` to
+`/usr/share/zig/libpearl`, overridable with `LIBPEARL_PREFIX`).
 
 ```sh
 zig build          # build zig-out/bin/snapper-shot
