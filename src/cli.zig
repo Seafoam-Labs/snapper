@@ -108,7 +108,7 @@ fn parseDelay(text: []const u8) Error!u32 {
 }
 
 pub const usage =
-    \\Usage: snapper [options]
+    \\Usage: snapper-shot [options]
     \\Capture the screen and copy and/or save it as a PNG.
     \\
     \\Capture modes:
@@ -132,7 +132,7 @@ pub const usage =
     \\      --hdr                  request a 16-bit BT.2020/PQ PNG on HDR outputs
     \\      --preview              open the preview window even with -c/-o
     \\      --annotate             open the annotation editor after capturing
-    \\      --settings             open the snapper settings window
+    \\      --settings             open the snapper-shot settings window
     \\  -V, --version              print version
     \\  -h, --help                 show this help
     \\

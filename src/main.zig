@@ -385,7 +385,7 @@ fn onCommandLine(_: *gio.Application, cmdline: *gio.ApplicationCommandLine, stat
 
 fn runCli(state: *App, args: []const []const u8) c_int {
     const opts = cli.parse(args) catch |err| {
-        log.err("invalid arguments ({s}); try 'snapper --help'", .{@errorName(err)});
+        log.err("invalid arguments ({s}); try 'snapper-shot --help'", .{@errorName(err)});
         return 2;
     };
     if (opts.help) {
@@ -393,7 +393,7 @@ fn runCli(state: *App, args: []const []const u8) c_int {
         return 0;
     }
     if (opts.version) {
-        const line = std.fmt.allocPrintSentinel(state.allocator, "snapper {s} (Zig {s})\n", .{ build_options.version, builtin.zig_version_string }, 0) catch return 1;
+        const line = std.fmt.allocPrintSentinel(state.allocator, "snapper-shot {s} (Zig {s})\n", .{ build_options.version, builtin.zig_version_string }, 0) catch return 1;
         defer state.allocator.free(line);
         glib.print("%s", line.ptr);
         return 0;
@@ -421,13 +421,13 @@ pub fn main(init: std.process.Init) void {
                 return;
             }
             if (early.version) {
-                const line = std.fmt.allocPrintSentinel(allocator, "snapper {s} (Zig {s})\n", .{ build_options.version, builtin.zig_version_string }, 0) catch std.process.exit(1);
+                const line = std.fmt.allocPrintSentinel(allocator, "snapper-shot {s} (Zig {s})\n", .{ build_options.version, builtin.zig_version_string }, 0) catch std.process.exit(1);
                 defer allocator.free(line);
                 glib.print("%s", line.ptr);
                 return;
             }
         } else |err| {
-            log.err("invalid arguments ({s}); try 'snapper --help'", .{@errorName(err)});
+            log.err("invalid arguments ({s}); try 'snapper-shot --help'", .{@errorName(err)});
             std.process.exit(2);
         }
     }

@@ -138,7 +138,7 @@ def main():
     compositor = resolve_compositor(args.compositor)
     ctl = resolve_ctl(args.ctl, compositor)
     if not snapper:
-        print('skip: snapper binary not found', file=sys.stderr)
+        print('skip: snapper-shot binary not found', file=sys.stderr)
         return SKIP
     if not compositor or not ctl:
         print('skip: Aqueous compositor/aqueousctl not found', file=sys.stderr)

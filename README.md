@@ -31,7 +31,7 @@ Implemented today:
 - **Appearance subscription** from the shell settings socket, with palette,
   tokens, custom CSS and reduced-motion updates and a silent fallback.
 - **Packaging/session wiring**: `snapper` package recipe; Aqueous
-  `session-runtime.sh` uses `snapper -f -b -c` and `snapper -r -b -c` with a
+  `session-runtime.sh` uses `snapper-shot -f -b -c` and `snapper-shot -r -b -c` with a
   grabit fallback.
 
 Phase 4 items (decorations/transients toggles, share/upload, engine
@@ -45,7 +45,7 @@ Requires Zig 0.17.1, GTK 4 (≥ 4.22.5), gtk4-layer-shell (≥ 1.3.0), libpng
 the minimum layer-shell and libpng versions through `pkg-config`.
 
 ```sh
-zig build          # build zig-out/bin/snapper
+zig build          # build zig-out/bin/snapper-shot
 zig build test     # unit tests (no display required)
 zig build check-protocols   # diff vendored XMLs against sibling/system copies
 ```
@@ -53,17 +53,17 @@ zig build check-protocols   # diff vendored XMLs against sibling/system copies
 ## Usage
 
 ```sh
-snapper -f -b -c                 # capture the primary output and copy it
-snapper -f -b -o                 # save to ~/Pictures/Screenshots
-snapper -f -b -o /tmp/shot.png   # save to an explicit path
-snapper -f -w                    # fullscreen capture with preview window
-snapper -f -w --hdr              # request 16-bit HDR export (falls back to SDR)
-snapper -r -b -c                 # keyboard/pointer region capture
-snapper -a -b -o                 # capture the focused window
-snapper --settings               # open the settings window
+snapper-shot -f -b -c                # capture the primary output and copy it
+snapper-shot -f -b -o                # save to ~/Pictures/Screenshots
+snapper-shot -f -b -o /tmp/shot.png  # save to an explicit path
+snapper-shot -f -w                   # fullscreen capture with preview window
+snapper-shot -f -w --hdr             # request 16-bit HDR export (falls back to SDR)
+snapper-shot -r -b -c                # keyboard/pointer region capture
+snapper-shot -a -b -o                # capture the focused window
+snapper-shot --settings              # open the settings window
 ```
 
-With no action flags, `snapper` copies (the previous
+With no action flags, `snapper-shot` copies (the previous
 `aqueous-shell-action screenshot` behavior). `-o` without a value saves to the
 configured Screenshots folder; `-w`/`--nonotify` suppresses notifications;
 `--print-path` prints the saved path for scripts; `-n/--delay` waits before

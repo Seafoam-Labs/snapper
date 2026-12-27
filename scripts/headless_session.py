@@ -41,8 +41,8 @@ def resolve_snapper(explicit=None):
     return _first_existing(
         explicit,
         os.environ.get('SNAPPER_TEST_BIN'),
-        ROOT / 'zig-out/bin/snapper',
-        shutil.which('snapper'),
+        ROOT / 'zig-out/bin/snapper-shot',
+        shutil.which('snapper-shot'),
     )
 
 
@@ -210,7 +210,7 @@ class Session:
         items = self.ctl('windows', '--json')
         if not isinstance(items, list):
             return []
-        return [w for w in items if w.get('app_id') in ('org.aqueous.Snapper', 'snapper')]
+        return [w for w in items if w.get('app_id') in ('org.aqueous.Snapper', 'snapper', 'snapper-shot')]
 
     def window(self, title):
         for item in self.windows():

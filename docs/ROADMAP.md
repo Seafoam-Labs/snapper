@@ -165,7 +165,7 @@ feature branches (translation templates are regenerated on main).
 
 ### 1.6 Phase 1 exit criteria
 
-- [ ] `snapper --hdr -f -o` on an HDR output produces a 16-bit PNG whose cICP
+- [ ] `snapper-shot --hdr -f -o` on an HDR output produces a 16-bit PNG whose cICP
   is BT.2020/PQ and whose pixels are the captured PQ code values (verified on
   the G95NC against the output profile); default capture remains the exact
   compositor SDR conversion (existing pixel-diff check). [unit-tested and
@@ -235,7 +235,7 @@ feature branches (translation templates are regenerated on main).
   (aqueous-capture-color contract): window modes produce SDR PNGs in phase 2;
   HDR window export is explicitly deferred.
 - [x] Enable `-r`, `-a`, `-u` CLI paths and remove the phase-0 rejection;
-  `screenshot-region` keybind switches from grabit to `snapper -r -b -c`.
+  `screenshot-region` keybind switches from grabit to `snapper-shot -r -b -c`.
 
 ### 2.5 Phase 2 exit criteria
 

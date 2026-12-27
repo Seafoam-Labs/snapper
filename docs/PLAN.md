@@ -71,8 +71,8 @@ libpearl. Presentation uses libpearl; capture talks directly to the compositor.
 
 ## Session & packaging integration
 
-- `session-runtime.sh`: `screenshot` → `snapper -f -b -c`; `screenshot-region`
-  → `snapper -r -b -c`, with grabit kept as a fallback when snapper is absent.
+- `session-runtime.sh`: `screenshot` → `snapper-shot -f -b -c`; `screenshot-region`
+  → `snapper-shot -r -b -c`, with grabit kept as a fallback when snapper-shot is absent.
 - New `snapper` package; `aqueous-session` depends on snapper (grabit stays as
   fallback); nix/fedora/gentoo references remain phase 4 follow-up work.
 - App id `org.aqueous.Snapper`; settings live in

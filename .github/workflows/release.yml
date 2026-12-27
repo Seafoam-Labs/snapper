@@ -118,12 +118,12 @@ jobs:
           set -euo pipefail
           zig build -Doptimize=ReleaseSafe -Dcpu=x86_64_v3 -Dversion="$VERSION" \
             --prefix "$GITHUB_WORKSPACE/publish/snapper" install
-          binary="$GITHUB_WORKSPACE/publish/snapper/bin/snapper"
+          binary="$GITHUB_WORKSPACE/publish/snapper/bin/snapper-shot"
           test -x "$binary"
           version_output=$("$binary" --version)
           echo "$version_output"
           case "$version_output" in
-            "snapper $VERSION "*) ;;
+            "snapper-shot $VERSION "*) ;;
             *) echo "unexpected version output: $version_output" >&2; exit 1 ;;
           esac
           "$binary" --help >/dev/null
@@ -136,7 +136,7 @@ jobs:
           set -euo pipefail
           stage="$GITHUB_WORKSPACE/publish/stage/snapper-$VERSION"
           mkdir -p "$stage/bin" "$stage/share/licenses/snapper" "$stage/share/doc/snapper"
-          install -Dm755 publish/snapper/bin/snapper "$stage/bin/snapper"
+          install -Dm755 publish/snapper/bin/snapper-shot "$stage/bin/snapper-shot"
           install -Dm644 LICENSE "$stage/share/licenses/snapper/LICENSE"
           install -Dm644 README.md "$stage/share/doc/snapper/README.md"
           tar -C "$stage" -czf "publish/snapper-$VERSION-linux-x86_64.tar.gz" .
@@ -144,7 +144,7 @@ jobs:
           rm -rf "$verify"
           mkdir -p "$verify"
           tar -xzf "publish/snapper-$VERSION-linux-x86_64.tar.gz" -C "$verify"
-          "$verify/bin/snapper" --version
+          "$verify/bin/snapper-shot" --version
           (cd publish && sha256sum "snapper-$VERSION-linux-x86_64.tar.gz" > SHA256SUMS.txt)
           cat publish/SHA256SUMS.txt
 

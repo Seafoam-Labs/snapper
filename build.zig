@@ -5,7 +5,7 @@ const Translator = @import("translate_c").Translator;
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const version = b.option([]const u8, "version", "Version reported by snapper") orelse "0.1.0-dev";
+    const version = b.option([]const u8, "version", "Version reported by snapper-shot") orelse "0.1.0-dev";
 
     const bindings = b.dependency("gobject", .{ .target = target, .optimize = optimize });
     const libpearl = b.dependency("libpearl", .{ .target = target, .optimize = optimize });
@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     });
     wire(b, module, bindings, libpearl, wayland, png_mod, options);
 
-    const exe = b.addExecutable(.{ .name = "snapper", .root_module = module });
+    const exe = b.addExecutable(.{ .name = "snapper-shot", .root_module = module });
     b.installArtifact(exe);
 
     // Minimum versions required by the interposition and HDR metadata APIs.
@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
     exe.step.dependOn(&layer_shell_version.step);
     exe.step.dependOn(&libpng_version.step);
 
-    const run = b.step("run", "Run snapper");
+    const run = b.step("run", "Run snapper-shot");
     const run_cmd = b.addRunArtifact(exe);
     run.dependOn(&run_cmd.step);
 
@@ -70,7 +70,7 @@ pub fn build(b: *std.Build) void {
     const tests = b.addTest(.{ .root_module = test_module });
     tests.step.dependOn(&layer_shell_version.step);
     tests.step.dependOn(&libpng_version.step);
-    b.step("test", "Run snapper unit tests").dependOn(&b.addRunArtifact(tests).step);
+    b.step("test", "Run snapper-shot unit tests").dependOn(&b.addRunArtifact(tests).step);
 
     const check = b.addSystemCommand(&.{ "sh", "scripts/check-protocols.sh" });
     b.step("check-protocols", "Verify vendored protocol XMLs against canonical copies").dependOn(&check.step);
