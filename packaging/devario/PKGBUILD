@@ -1,6 +1,6 @@
 # Build from the source archive. scripts/release-source.py in the ecosystem
 # generates a checksum-locked recipe for a local archive.
-pkgname=snapper
+pkgname=snapper-shot
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Screenshot tool for the Aqueous desktop (HDR capture, region/window modes, preview, annotation)'

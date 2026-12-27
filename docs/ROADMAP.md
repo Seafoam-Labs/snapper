@@ -282,7 +282,7 @@ feature branches (translation templates are regenerated on main).
   `Aqueous/nix/components.nix` (`makeBinPath` and function arguments),
   `scripts/fedora-install.sh`, `scripts/gentoo-install.sh`; `.desktop` entries
   for preview/settings windows and app-id activation; man page;
-  `libpearl-i18n` catalogs. [snapper PKGBUILD, Aqueous PKGBUILD dependencies
+  `libpearl-i18n` catalogs. [snapper-shot PKGBUILD, Aqueous PKGBUILD dependencies
   and `session-runtime.sh` wiring are done]
 - [ ] Portal integration: route xdg-desktop-portal screenshot requests to
   snapper if desired (currently portal uses Pearl's capture picker/service).

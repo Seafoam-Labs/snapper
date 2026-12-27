@@ -30,7 +30,7 @@ Implemented today:
   delay, notifications and remember-region.
 - **Appearance subscription** from the shell settings socket, with palette,
   tokens, custom CSS and reduced-motion updates and a silent fallback.
-- **Packaging/session wiring**: `snapper` package recipe; Aqueous
+- **Packaging/session wiring**: `snapper-shot` package recipe; Aqueous
   `session-runtime.sh` uses `snapper-shot -f -b -c` and `snapper-shot -r -b -c` with a
   grabit fallback.
 

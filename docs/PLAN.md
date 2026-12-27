@@ -73,7 +73,7 @@ libpearl. Presentation uses libpearl; capture talks directly to the compositor.
 
 - `session-runtime.sh`: `screenshot` → `snapper-shot -f -b -c`; `screenshot-region`
   → `snapper-shot -r -b -c`, with grabit kept as a fallback when snapper-shot is absent.
-- New `snapper` package; `aqueous-session` depends on snapper (grabit stays as
+- New `snapper-shot` package; `aqueous-session` depends on snapper-shot (grabit stays as
   fallback); nix/fedora/gentoo references remain phase 4 follow-up work.
 - App id `org.aqueous.Snapper`; settings live in
   `$XDG_CONFIG_HOME/snapper/config.json` (phase 1 decision).
@@ -121,9 +121,9 @@ breakdown and remaining items live in `docs/ROADMAP.md`.
 - Annotation (`src/annotate/`): pen, line, arrow, rectangle, ellipse,
   highlighter, text and blur tools; undo/redo; pointer and keyboard operation;
   apply flattens to an 8-bit SDR rendition with a visible HDR note.
-- Packaging and session wiring: snapper PKGBUILD with layer-shell/libpng
+- Packaging and session wiring: snapper-shot PKGBUILD with layer-shell/libpng
   dependencies; Aqueous `session-runtime.sh` routes screenshot and
-  screenshot-region to snapper with grabit fallback.
+  screenshot-region to snapper-shot with grabit fallback.
 - Validation: `zig build test`, protocol check, headless keyboard-only
   end-to-end test (`scripts/test-keyboard.py`) and private-bus AT-SPI audit
   (`scripts/a11y-audit.py`), all registered in `scripts/test-suites.json`.
