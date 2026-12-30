@@ -11,6 +11,8 @@ pub const Window = struct {
     id: []u8,
     title: []u8,
     app_id: []u8,
+    /// Connector name of the output hosting the window's workspace.
+    output: []u8,
     geometry: Rect,
     focused: bool,
     visible: bool,
@@ -19,6 +21,7 @@ pub const Window = struct {
         allocator.free(self.id);
         allocator.free(self.title);
         allocator.free(self.app_id);
+        allocator.free(self.output);
     }
 };
 
@@ -37,6 +40,12 @@ pub const WindowList = struct {
             if (item.focused) return item;
         }
         return null;
+    }
+
+    /// Output connector name of the focused window, if known.
+    pub fn focusedOutput(self: *const WindowList) ?[]const u8 {
+        const window = self.focused() orelse return null;
+        return if (window.output.len > 0) window.output else null;
     }
 
     /// Most specific (smallest) visible window containing the logical point.
@@ -98,10 +107,12 @@ pub fn parseWindows(allocator: std.mem.Allocator, bytes: []const u8) !WindowList
         }
         const title = try optString(allocator, obj.get("title"));
         const app_id = try optString(allocator, obj.get("app_id"));
+        const output = try optString(allocator, obj.get("output"));
         items[filled] = .{
             .id = try allocator.dupe(u8, id_val.string),
             .title = title,
             .app_id = app_id,
+            .output = output,
             .geometry = geometry,
             .focused = focused,
             .visible = visible,
@@ -194,6 +205,15 @@ pub fn queryWindows(allocator: std.mem.Allocator) !WindowList {
     return parseWindows(allocator, bytes);
 }
 
+/// Output connector name of the focused window, used as the default target
+/// for fullscreen captures.
+pub fn focusedWindowOutput(allocator: std.mem.Allocator) ![]u8 {
+    var list = try queryWindows(allocator);
+    defer list.deinit();
+    const output = list.focusedOutput() orelse return error.NoFocusedWindowOutput;
+    return allocator.dupe(u8, output);
+}
+
 pub fn activeWindow(allocator: std.mem.Allocator) !Window {
     var list = try queryWindows(allocator);
     defer list.deinit();
@@ -202,6 +222,7 @@ pub fn activeWindow(allocator: std.mem.Allocator) !Window {
         .id = try allocator.dupe(u8, window.id),
         .title = try allocator.dupe(u8, window.title),
         .app_id = try allocator.dupe(u8, window.app_id),
+        .output = try allocator.dupe(u8, window.output),
         .geometry = window.geometry,
         .focused = true,
         .visible = true,
@@ -215,6 +236,15 @@ pub fn queryCursor(allocator: std.mem.Allocator) !Cursor {
     return parseCursor(allocator, bytes);
 }
 
+/// Output connector containing the pointer, used when no window is focused.
+pub fn pointerOutput(allocator: std.mem.Allocator) ![]u8 {
+    var cursor = try queryCursor(allocator);
+    defer freeCursor(allocator, &cursor);
+    const output = cursor.output orelse return error.CursorOutputUnavailable;
+    if (output.len == 0) return error.CursorOutputUnavailable;
+    return allocator.dupe(u8, output);
+}
+
 pub fn windowUnderCursor(allocator: std.mem.Allocator) !Window {
     var cursor = try queryCursor(allocator);
     defer freeCursor(allocator, &cursor);
@@ -225,6 +255,7 @@ pub fn windowUnderCursor(allocator: std.mem.Allocator) !Window {
         .id = try allocator.dupe(u8, window.id),
         .title = try allocator.dupe(u8, window.title),
         .app_id = try allocator.dupe(u8, window.app_id),
+        .output = try allocator.dupe(u8, window.output),
         .geometry = window.geometry,
         .focused = window.focused,
         .visible = true,
@@ -235,8 +266,8 @@ test "windows JSON parses states, focus and hit-testing" {
     const allocator = std.testing.allocator;
     const json =
         \\[
-        \\ {"id":"a","title":"Big","geometry":{"x":0,"y":0,"width":1920,"height":1080},"states":[]},
-        \\ {"id":"b","title":"Editor","geometry":{"x":100,"y":100,"width":800,"height":600},"states":["focused","visible"]},
+        \\ {"id":"a","title":"Big","output":"DP-1","geometry":{"x":0,"y":0,"width":1920,"height":1080},"states":[]},
+        \\ {"id":"b","title":"Editor","output":"DP-2","geometry":{"x":100,"y":100,"width":800,"height":600},"states":["focused","visible"]},
         \\ {"id":"c","title":"Hidden","geometry":{"x":100,"y":100,"width":100,"height":100},"states":["minimized"]}
         \\]
     ;
@@ -244,12 +275,30 @@ test "windows JSON parses states, focus and hit-testing" {
     defer list.deinit();
     try std.testing.expectEqual(@as(usize, 3), list.items.len);
     try std.testing.expectEqualStrings("b", list.focused().?.id);
+    try std.testing.expectEqualStrings("DP-2", list.focused().?.output);
+    try std.testing.expectEqualStrings("DP-2", list.focusedOutput().?);
     try std.testing.expectEqualStrings("a", list.at(10, 10).?.id);
+    try std.testing.expectEqualStrings("DP-1", list.at(10, 10).?.output);
     try std.testing.expectEqualStrings("b", list.at(200, 200).?.id);
+    // Missing output fields remain an empty connector name.
+    try std.testing.expectEqualStrings("", list.items[2].output);
     // The minimized window is skipped even though its rect contains the point.
     try std.testing.expectEqualStrings("b", list.at(100, 100).?.id);
     try std.testing.expect(list.at(2500, 500) == null);
     try std.testing.expectError(error.InvalidWindows, parseWindows(allocator, "{}"));
+}
+
+test "focused output is null when the focused window has no connector" {
+    const allocator = std.testing.allocator;
+    const json =
+        \\[
+        \\ {"id":"a","title":"Big","geometry":{"x":0,"y":0,"width":10,"height":10},"states":["focused"]}
+        \\]
+    ;
+    var list = try parseWindows(allocator, json);
+    defer list.deinit();
+    try std.testing.expect(list.focused() != null);
+    try std.testing.expect(list.focusedOutput() == null);
 }
 
 test "cursor JSON accepts x/y at top level or nested position" {

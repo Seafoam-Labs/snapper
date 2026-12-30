@@ -112,8 +112,9 @@ pub const usage =
     \\Capture the screen and copy and/or save it as a PNG.
     \\
     \\Capture modes:
-    \\  -f, --fullscreen[=OUTPUT]  capture a whole output (default; first output
-    \\                             when OUTPUT is omitted)
+    \\  -f, --fullscreen[=OUTPUT]  capture a whole output (default: the focused
+    \\                             window's output, then the pointer's output,
+    \\                             then the first output)
     \\  -r, --region               select a region
     \\  -a, --activewindow         capture the active window
     \\  -u, --windowundercursor    capture the window under the pointer

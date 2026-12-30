@@ -5,7 +5,7 @@ const Translator = @import("translate_c").Translator;
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const version = b.option([]const u8, "version", "Version reported by snapper-shot") orelse "0.1.0-dev";
+    const version = b.option([]const u8, "version", "Version reported by snapper-shot") orelse "0.1.1-dev";
     const system_core = b.option(bool, "system-core", "Link the installed libpearl-1 core instead of building it in-tree") orelse false;
 
     const bindings = b.dependency("gobject", .{ .target = target, .optimize = optimize });

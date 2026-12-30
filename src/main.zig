@@ -74,6 +74,20 @@ fn captureFailure(state: *App, pending: *const Pending, message: []const u8, det
     return 1;
 }
 
+/// Target output for a fullscreen capture without an explicit
+/// `--fullscreen=OUTPUT`: the focused window's output, then the output under
+/// the pointer. Returns null to keep the capture engine's first-output
+/// fallback when no output can be resolved.
+fn resolveFullscreenOutput(allocator: std.mem.Allocator) ?[]u8 {
+    if (shell_query.focusedWindowOutput(allocator)) |name| return name else |err| {
+        log.debug("focused window output unavailable: {s}", .{@errorName(err)});
+    }
+    if (shell_query.pointerOutput(allocator)) |name| return name else |err| {
+        log.debug("pointer output unavailable: {s}", .{@errorName(err)});
+    }
+    return null;
+}
+
 /// Runs -c/-o on the captured shot (when requested), opens the preview window
 /// or finishes in background. Takes ownership of `shot`.
 fn finishShot(state: *App, pending: *const Pending, shot_in: shot_mod.Shot, region: geometry.Rect) c_int {
@@ -339,6 +353,7 @@ fn runCaptureFlow(state: *App, opts: cli.Options) c_int {
                 allocator.free(win.id);
                 allocator.free(win.title);
                 allocator.free(win.app_id);
+                allocator.free(win.output);
             }
             var cap = capture.capture(allocator, .{
                 .toplevel_id = win.id,
@@ -355,12 +370,31 @@ fn runCaptureFlow(state: *App, opts: cli.Options) c_int {
             return finishShot(state, &pending, shot, .{ .x = 0, .y = 0, .width = 0, .height = 0 });
         },
         .fullscreen => {
+            const auto_output = if (opts.output_name == null) resolveFullscreenOutput(allocator) else null;
+            defer if (auto_output) |name| allocator.free(name);
+            var target_output: ?[]const u8 = opts.output_name;
+            if (target_output == null) {
+                if (auto_output) |name| target_output = name;
+            }
             var cap = capture.capture(allocator, .{
-                .output_name = opts.output_name,
+                .output_name = target_output,
                 .paint_cursors = include_cursor,
                 .prefer_hdr = keep_hdr,
-            }) catch |err| return captureFailure(state, &pending, "Screenshot failed", @errorName(err));
-            const label = opts.output_name orelse "Fullscreen";
+            }) catch |err| blk: {
+                // The focused window can move or close between the query and
+                // the capture; fall back to the first output instead of failing.
+                if (auto_output != null and err == error.OutputNotFound) {
+                    log.warn("focused output '{s}' is unavailable; capturing the first output", .{auto_output.?});
+                    target_output = null;
+                    break :blk capture.capture(allocator, .{
+                        .output_name = null,
+                        .paint_cursors = include_cursor,
+                        .prefer_hdr = keep_hdr,
+                    }) catch |fallback_err| return captureFailure(state, &pending, "Screenshot failed", @errorName(fallback_err));
+                }
+                return captureFailure(state, &pending, "Screenshot failed", @errorName(err));
+            };
+            const label = target_output orelse "Fullscreen";
             const shot = shot_mod.fromCapture(allocator, &cap, keep_hdr, label) catch |err| {
                 return captureFailure(state, &pending, "Screenshot failed", @errorName(err));
             };

@@ -56,7 +56,7 @@ zig build check-protocols   # diff vendored XMLs against sibling/system copies
 ## Usage
 
 ```sh
-snapper-shot -f -b -c                # capture the primary output and copy it
+snapper-shot -f -b -c                # capture the focused output and copy it
 snapper-shot -f -b -o                # save to ~/Pictures/Screenshots
 snapper-shot -f -b -o /tmp/shot.png  # save to an explicit path
 snapper-shot -f -w                   # fullscreen capture with preview window
@@ -70,7 +70,9 @@ With no action flags, `snapper-shot` copies (the previous
 `aqueous-shell-action screenshot` behavior). `-o` without a value saves to the
 configured Screenshots folder; `-w`/`--nonotify` suppresses notifications;
 `--print-path` prints the saved path for scripts; `-n/--delay` waits before
-capturing. In region mode arrows move, Shift+arrows resize, Alt+arrows nudge
+capturing. When `-f` has no `OUTPUT`, the focused window's output is captured,
+falling back to the output under the pointer and then the first output. In
+region mode arrows move, Shift+arrows resize, Alt+arrows nudge
 1 px, Tab cycles the active output, Enter captures and Esc cancels. In the
 preview, Ctrl+C copies, Ctrl+S saves, Ctrl+Shift+S saves as, Ctrl+E annotates,
 Enter saves and Esc closes.
